@@ -60,6 +60,8 @@ func GetScenarios(cfg config.Config) []pkgTypes.Scenario {
 			Method: "eth_sendRawTransaction",
 			Modifiers: []pkgTypes.Modifier{
 				txbuilder.GasPriceModifier(big.NewInt(0), nil),
+				// Nethermind doesnt revert on 0 gas price and will include during block production
+				// but has https://github.com/NethermindEth/nethermind/blob/f74270f80c85abb8cae1cbe1396fca0bf378d1dd/src/Nethermind/Nethermind.TxPool/AcceptTxResult.cs#L31
 			},
 		},
 		{
@@ -114,9 +116,6 @@ func GetScenarios(cfg config.Config) []pkgTypes.Scenario {
 			Method: "eth_sendRawTransaction",
 			Modifiers: []pkgTypes.Modifier{
 				txbuilder.GasLimitModifier(cfg, 0, func(cfg config.Config, current uint64) uint64 {
-					/* if cfg.LocalNodeType == "besu" {
-						return 21_204 // for besu it returns the hash, but fails in the node with INSUFFICIENT_GAS
-					} */
 					return 21_204 // return only intrinsic gas
 				}),
 			},
