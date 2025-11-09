@@ -67,7 +67,6 @@ func (nm *NodeManager) StartAndFund() (string, error) {
 			"--password", "/dev/null", // Empty password for dev mode
 		)
 	case "besu":
-		// Get the absolute path to the genesis.json file
 		_, currentFile, _, _ := runtime.Caller(0)
 		pkgDir := filepath.Dir(currentFile)
 		genesisPath := filepath.Join(pkgDir, "besu", "genesis.json")
@@ -92,6 +91,35 @@ func (nm *NodeManager) StartAndFund() (string, error) {
 			"--min-priority-fee=10",
 			"--rpc-tx-feecap=100000000000",
 			"--logging=DEBUG",
+		)
+	case "nethermind":
+		_, currentFile, _, _ := runtime.Caller(0)
+		pkgDir := filepath.Dir(currentFile)
+		genesisPath := filepath.Join(pkgDir, "nethermind", "genesis.json")
+		// https://docs.nethermind.io/fundamentals/configuration
+		cmd = exec.Command("docker", "run", "-d",
+			"--name", containerName,
+			"-p", "8545:8545",
+			"-v", fmt.Sprintf("%s:/nethermind/genesis.json:ro", genesisPath), // Mount genesis file as read-only
+			"nethermind/nethermind:latest",
+			"--config", "none",
+			"--Init.ChainSpecPath", "/nethermind/genesis.json",
+			"--Init.IsMining", "true",
+			"--Mining.Enabled", "true",
+			"--JsonRpc.Enabled", "true",
+			"--JsonRpc.Host", "0.0.0.0",
+			"--JsonRpc.Port", "8545",
+			"--JsonRpc.EnabledModules", "[Eth,Net,Web3,Debug,Personal,Clique]",
+			"--JsonRpc.CorsOrigins", "*",
+			"--Blocks.MinGasPrice", "1000000000",
+			"--Blocks.TargetBlockGasLimit", "40000000",
+			"--JsonRpc.GasCap", "16777216",
+			"--TxPool.GasLimit", "16777216",
+			"--TxPool.Size", "2048",
+			"--TxPool.MinBaseFeeThreshold", "50",
+			"--KeyStore.TestNodeKey", "8f2a55949038a9610f50fb23b5883af3b4ecb3c3bb792cbcefbd1542c692be63",
+			"--log", "TRACE",
+			"--Init.LogRules", "JsonRpc.*:TRACE;TxPool.*:TRACE;Blockchain.*:TRACE;Evm.*:TRACE",
 		)
 	default:
 		return "", fmt.Errorf("unsupported client: %s", nm.config.LocalNodeType)
@@ -232,8 +260,8 @@ func (nm *NodeManager) FundAccount(fromAddr, toAddr string) error {
 	}
 
 	var txHash string
-	if nm.config.LocalNodeType == "geth" {
-		// Geth dev mode has unlocked accounts, use eth_sendTransaction
+	if nm.config.LocalNodeType == "geth" || nm.config.LocalNodeType == "nethermind" {
+		// Geth and Nethermind dev mode has unlocked accounts, use eth_sendTransaction
 		txHash, err = nm.fundAccountUnlocked(fromAddr, toAddr)
 		if err != nil {
 			return err
